@@ -1,0 +1,13 @@
+[Unit]
+Description=Unblock the Bluetooth radio
+After=systemd-rfkill.service
+Before=bluetooth.service djusb.service
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/rfkill unblock bluetooth
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

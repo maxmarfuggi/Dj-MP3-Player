@@ -88,6 +88,8 @@ pub enum Command {
     Scan(bool),
     /// Pair if needed, connect, trust, and make this the audio output.
     Connect(String),
+    /// Disconnect, drop the pairing, and forget this speaker.
+    Forget(String),
 }
 
 /// News from the radio.
@@ -100,6 +102,9 @@ pub enum Event {
     /// A connect finished. The player remembers this speaker and reopens audio.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Chosen(Chosen),
+    /// The pairing was dropped. The player forgets this speaker when it was the saved one.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Forgotten(String),
 }
 
 /// Whether a radio is present, and the speakers it currently knows.
@@ -195,7 +200,7 @@ pub fn sink_for_address(listing: &str, address: &str) -> Option<String> {
 #[cfg(target_os = "linux")]
 mod radio {
     use std::collections::HashMap;
-    use std::process::Command;
+    use std::process::Command as Process;
     use std::time::Instant;
 
     use bluer::agent::{Agent, AgentHandle};
@@ -300,6 +305,7 @@ mod radio {
             match command {
                 Command::Scan(on) => self.set_scan(on, output).await,
                 Command::Connect(address) => self.connect(address, output).await,
+                Command::Forget(address) => self.forget(address, output).await,
             }
         }
 
@@ -361,6 +367,35 @@ mod radio {
             }
             self.busy = None;
             self.last_attempt = Instant::now();
+            self.refresh().await;
+            self.publish(output).await;
+            self.sync_discovery();
+        }
+
+        /// Drops the pairing so the speaker can be found and paired again.
+        async fn forget(&mut self, address: String, output: &mut Sender<Event>) {
+            if self
+                .remembered
+                .as_ref()
+                .is_some_and(|remembered| remembered.eq_ignore_ascii_case(&address))
+            {
+                self.remembered = None;
+                self.routed = None;
+            }
+            self.busy = None;
+            self.problem = None;
+            if let Ok(parsed) = address.parse::<Address>() {
+                if let Ok(device) = self.adapter.device(parsed) {
+                    if let Err(error) = device.disconnect().await {
+                        eprintln!("Bluetooth disconnect: {error}");
+                    }
+                    if let Err(error) = self.adapter.remove_device(parsed).await {
+                        eprintln!("Bluetooth forget: {error}");
+                        self.problem = Some((address.clone(), "Could not forget".to_string()));
+                    }
+                }
+            }
+            let _ = output.send(Event::Forgotten(address)).await;
             self.refresh().await;
             self.publish(output).await;
             self.sync_discovery();
@@ -592,7 +627,7 @@ mod radio {
     }
 
     fn command_output(program: &str, args: &[&str]) -> Option<String> {
-        let output = Command::new(program).args(args).output().ok()?;
+        let output = Process::new(program).args(args).output().ok()?;
         output
             .status
             .success()
@@ -600,7 +635,7 @@ mod radio {
     }
 
     fn command_status(program: &str, args: &[&str]) -> Result<(), String> {
-        let output = Command::new(program)
+        let output = Process::new(program)
             .args(args)
             .output()
             .map_err(|error| error.to_string())?;

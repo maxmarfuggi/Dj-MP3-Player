@@ -59,7 +59,7 @@ function Add-FirstBootCommand([string]$Text) {
 
 function Add-BootTokens([string]$Text) {
     $line = ($Text -replace "`r|`n", ' ').Trim()
-    foreach ($token in @('quiet splash', 'video=DSI-1:panel_orientation=left_side_up')) {
+    foreach ($token in @('quiet splash', 'plymouth.ignore-serial-consoles', 'video=DSI-1:panel_orientation=left_side_up')) {
         if ($line -notlike "*$token*") {
             $line = "$line $token"
         }
@@ -70,6 +70,11 @@ function Add-BootTokens([string]$Text) {
 function Write-UnixFile([string]$Path, [string]$Text) {
     $utf8 = New-Object System.Text.UTF8Encoding $false
     [System.IO.File]::WriteAllText($Path, (ConvertTo-UnixText $Text), $utf8)
+}
+
+function Test-AdminUser([string]$Text) {
+    # Current Imager writes `name: "admin"`, indented under `user:`.
+    return $Text -match '(?m)^\s*-?\s*name:\s+[''"]?admin[''"]?\s*$'
 }
 
 if ($SelfTest) {
@@ -87,12 +92,21 @@ if ($SelfTest) {
         throw "first-boot command was not appended"
     }
     $cmdline = Add-BootTokens "console=tty1 rootwait quiet splash`n"
-    if ($cmdline -ne "console=tty1 rootwait quiet splash video=DSI-1:panel_orientation=left_side_up`n") {
+    if ($cmdline -ne "console=tty1 rootwait quiet splash plymouth.ignore-serial-consoles video=DSI-1:panel_orientation=left_side_up`n") {
         throw "boot line was $cmdline"
     }
     $twice = Add-BootTokens $cmdline
     if ($twice -ne $cmdline) {
         throw "boot tokens were duplicated"
+    }
+    if (-not (Test-AdminUser "user:`n  name: `"admin`"`n")) {
+        throw "quoted Imager username was rejected"
+    }
+    if (-not (Test-AdminUser "users:`n- name: admin`n")) {
+        throw "plain username was rejected"
+    }
+    if (Test-AdminUser "user:`n  name: `"pi`"`n") {
+        throw "a different username was accepted"
     }
     Write-Output 'prepare-boot checks passed'
     exit 0
@@ -116,7 +130,7 @@ if (-not (Test-Path $userData)) {
     throw "$bootRoot has no user-data. Flash Lite again and set the username, Wi-Fi, and SSH in Imager."
 }
 $userText = [System.IO.File]::ReadAllText($userData)
-if ($userText -notmatch '(?m)^\s*-\s+name:\s+admin\s*$' -and $userText -notmatch '(?m)^name:\s+admin\s*$') {
+if (-not (Test-AdminUser $userText)) {
     throw "The Imager user is not admin. The player service signs in as admin. Flash again with that username."
 }
 
@@ -127,7 +141,7 @@ if (-not (Test-Path $binary)) {
 }
 
 Copy-Item $binary (Join-Path $bootRoot 'djusb-device') -Force
-foreach ($name in @('djusb-kiosk', 'djusb-firstboot.sh', 'djusb.service')) {
+foreach ($name in @('djusb-kiosk', 'djusb-firstboot.sh', 'djusb.service', 'djusb-bluetooth.service', '99-djusb-pulse.conf')) {
     $source = Join-Path $here $name
     Write-UnixFile (Join-Path $bootRoot $name) ([System.IO.File]::ReadAllText($source))
 }
@@ -146,7 +160,7 @@ $cmdPath = Join-Path $bootRoot 'cmdline.txt'
 Write-UnixFile $cmdPath (Add-BootTokens ([System.IO.File]::ReadAllText($cmdPath)))
 Write-UnixFile $userData (Add-FirstBootCommand $userText)
 
-foreach ($name in @('djusb-device', 'djusb-kiosk', 'djusb-firstboot.sh', 'djusb.service')) {
+foreach ($name in @('djusb-device', 'djusb-kiosk', 'djusb-firstboot.sh', 'djusb.service', 'djusb-bluetooth.service', '99-djusb-pulse.conf')) {
     if (-not (Test-Path (Join-Path $bootRoot $name))) {
         throw "Copy to $bootRoot failed: $name is missing."
     }

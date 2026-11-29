@@ -1,6 +1,8 @@
 #!/bin/sh
 # cage does not inherit the kernel panel orientation, so turn its output
-# before the player opens its 1280x720 window.
+# before the player opens its 1280x720 window. Quit the boot splash first
+# so it lets go of the display.
+plymouth quit || true
 sleep 0.5
 wlr-randr --output DSI-1 --transform 90
 exec /usr/local/bin/djusb-device

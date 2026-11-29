@@ -90,6 +90,8 @@ pub struct Browser {
     wave_theme: WaveformTheme,
     /// BPM order for track lists. None keeps each list's own order.
     track_sort: Option<SortState>,
+    /// Colour under the highlight on the colour list. Saved only when that row is pressed.
+    preview: Option<&'static str>,
 }
 
 /// What the screen needs from the player and the libraries.
@@ -215,6 +217,8 @@ pub enum Effect {
     },
     /// Pair, connect, and make this speaker the output.
     ConnectSpeaker(String),
+    /// Drop the pairing so this speaker can be paired again.
+    ForgetSpeaker(String),
     Toggle,
     Restart,
     Volume(f32),
@@ -314,6 +318,8 @@ enum Act {
     Licences,
     /// Pair and connect the speaker with this address.
     Speaker(String),
+    /// Disconnect and drop the pairing for this address.
+    ForgetSpeaker(String),
     Pack(PathBuf),
     ProjectM,
     /// A licence row. The platter can rest on it so the list scrolls.
@@ -387,7 +393,15 @@ impl Browser {
             theme: EqualizerTheme::Mirror,
             wave_theme: WaveformTheme::White,
             track_sort: None,
+            preview: None,
         }
+    }
+
+    /// The colour to paint. On the colour list this is the row under the
+    /// highlight; everywhere else it is the saved colour.
+    #[must_use]
+    pub fn lit_color<'a>(&'a self, saved: &'a str) -> &'a str {
+        self.preview.unwrap_or(saved)
     }
 
     /// The order a track list is showing. Playback uses the same order.
@@ -449,6 +463,9 @@ impl Browser {
                 .fit_live(choices.len(), window, footer, sort, |index| {
                     row_is_inert(&choices, index, sort)
                 });
+            if matches!(self.place, Place::Color) {
+                self.preview = self.highlighted_color(ctx);
+            }
         } else {
             self.fullscreen = false;
             self.park(ctx);
@@ -479,7 +496,9 @@ impl Browser {
                     sort,
                     |index| row_is_inert(&choices, index, sort),
                 );
-                self.preview_color(ctx)
+                // Turning shows the colour. Enter is what stores it.
+                self.preview = self.highlighted_color(ctx);
+                Effect::None
             }
             Control::Turn(steps) => {
                 let choices = self.choices(ctx);
@@ -553,6 +572,7 @@ impl Browser {
     }
 
     fn go(&mut self, place: Place, ctx: &Ctx<'_>) {
+        self.preview = None;
         self.place = place;
         self.fullscreen = false;
         self.repair(ctx);
@@ -592,23 +612,23 @@ impl Browser {
         }
     }
 
-    /// The colour under the highlight, when the platter is on the colour list.
-    fn preview_color(&self, ctx: &Ctx<'_>) -> Effect {
+    /// The colour under the highlight. The back row and the playing line have none.
+    fn highlighted_color(&self, ctx: &Ctx<'_>) -> Option<&'static str> {
         let index = self.highlight.index();
         let sort = self.shows_sort();
         if index == 0
             || (sort && index == 1)
             || self.highlight.on_footer(self.choices(ctx).len(), sort)
         {
-            return Effect::None;
+            return None;
         }
         match self
             .choices(ctx)
             .get(index - 1 - usize::from(sort))
             .map(|choice| &choice.act)
         {
-            Some(Act::Color(id)) => Effect::DisplayColor(id),
-            _ => Effect::None,
+            Some(Act::Color(id)) => Some(id),
+            _ => None,
         }
     }
 
@@ -812,12 +832,16 @@ impl Browser {
                 self.go(Place::Color, ctx);
                 Effect::None
             }
-            Act::Color(id) => Effect::DisplayColor(id),
+            Act::Color(id) => {
+                self.go(Place::Settings, ctx);
+                Effect::DisplayColor(id)
+            }
             Act::About => {
                 self.go(Place::About, ctx);
                 Effect::None
             }
             Act::Speaker(address) => Effect::ConnectSpeaker(address),
+            Act::ForgetSpeaker(address) => Effect::ForgetSpeaker(address),
             Act::Licences => {
                 self.go(Place::Licences, ctx);
                 Effect::None
@@ -1355,16 +1379,22 @@ fn bluetooth_choices(ctx: &Ctx<'_>) -> Vec<Choice> {
         };
         return vec![Choice::dead(text, Tone::Dim)];
     }
-    ctx.speakers
-        .iter()
-        .map(|speaker| {
-            Choice::act(
-                speaker.name.clone(),
-                Some(speaker.detail()),
-                Act::Speaker(speaker.address.clone()),
-            )
-        })
-        .collect()
+    let mut choices = Vec::new();
+    for speaker in ctx.speakers {
+        choices.push(Choice::act(
+            speaker.name.clone(),
+            Some(speaker.detail()),
+            Act::Speaker(speaker.address.clone()),
+        ));
+        if speaker.paired || speaker.connected {
+            choices.push(Choice::act(
+                "Forget",
+                Some(speaker.name.clone()),
+                Act::ForgetSpeaker(speaker.address.clone()),
+            ));
+        }
+    }
+    choices
 }
 
 fn playlist_caption(library: &Library, path: &[String]) -> String {
@@ -1660,22 +1690,30 @@ mod tests {
         assert_eq!(browser.frame(&ctx).pinned.text, back("Settings"));
         assert_eq!(browser.frame(&ctx).items[0].text, "Variable scan");
         assert_eq!(browser.cursor(), crate::illumination::index("blue") + 1);
-        assert_eq!(
-            browser.apply(Control::Turn(1), &ctx),
-            Effect::DisplayColor("violet")
-        );
+        assert_eq!(browser.lit_color("blue"), "blue");
+        assert_eq!(browser.apply(Control::Turn(1), &ctx), Effect::None);
+        assert_eq!(browser.lit_color("blue"), "violet");
+        // Leaving without pressing keeps the saved colour.
+        press_pinned(&mut browser, &ctx);
+        assert_eq!(browser.lit_color("blue"), "blue");
+        assert_eq!(browser.frame(&ctx).pinned.text, back("USB"));
+        press_text(&mut browser, &ctx, "Color");
+        assert_eq!(browser.apply(Control::Turn(1), &ctx), Effect::None);
         assert_eq!(
             browser.apply(Control::Press, &ctx),
             Effect::DisplayColor("violet")
         );
+        assert_eq!(browser.frame(&ctx).pinned.text, back("USB"));
+        assert_eq!(browser.lit_color("blue"), "blue");
+        press_text(&mut browser, &ctx, "Color");
         let scan = i32::try_from(crate::illumination::index("scan") + 1).unwrap();
         let cursor = i32::try_from(browser.cursor()).unwrap();
         let _ = browser.apply(Control::Turn(scan - cursor), &ctx);
+        assert_eq!(browser.lit_color("blue"), "scan");
         assert_eq!(
             browser.apply(Control::Press, &ctx),
             Effect::DisplayColor("scan")
         );
-        press_pinned(&mut browser, &ctx);
         assert_eq!(browser.frame(&ctx).pinned.text, back("USB"));
     }
 
@@ -1763,11 +1801,20 @@ mod tests {
                 .iter()
                 .map(|item| (item.text.as_str(), item.detail.as_deref()))
                 .collect::<Vec<_>>(),
-            vec![("Booth", Some("Paired")), ("Floor", Some("Connected"))]
+            vec![
+                ("Booth", Some("Paired")),
+                ("Forget", Some("Booth")),
+                ("Floor", Some("Connected")),
+                ("Forget", Some("Floor"))
+            ]
         );
         assert_eq!(
             press_text(&mut browser, &ctx, "Booth"),
             Effect::ConnectSpeaker("AA:BB:CC:DD:EE:01".to_string())
+        );
+        assert_eq!(
+            press_text(&mut browser, &ctx, "Forget"),
+            Effect::ForgetSpeaker("AA:BB:CC:DD:EE:01".to_string())
         );
         assert_eq!(
             press_text(&mut browser, &ctx, "Floor"),

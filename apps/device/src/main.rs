@@ -85,7 +85,10 @@ fn preset_roots() -> Vec<PathBuf> {
 /// Phosphor on black. The toolkit's warning colour is unused, so that slot
 /// stays the dark theme's.
 fn theme(app: &App) -> Theme {
-    let glow = illumination::glow(app.settings.display_color(), app.key_origin.elapsed());
+    let glow = illumination::glow(
+        app.browser.lit_color(app.settings.display_color()),
+        app.key_origin.elapsed(),
+    );
     Theme::custom(
         "DJ USB",
         Palette {
@@ -243,6 +246,19 @@ impl App {
                 }
                 self.player.reopen_output();
             }
+            bluetooth::Event::Forgotten(address) => {
+                let saved = self
+                    .settings
+                    .bluetooth_speaker()
+                    .is_some_and(|speaker| speaker.address().eq_ignore_ascii_case(&address));
+                if saved {
+                    self.settings.set_bluetooth_speaker(None);
+                    if let Err(error) = self.settings.save(&settings_path()) {
+                        eprintln!("Settings could not be saved: {error}");
+                    }
+                }
+                self.player.reopen_output();
+            }
         }
     }
 
@@ -313,6 +329,11 @@ impl App {
             Effect::ConnectSpeaker(address) => {
                 if let Some(commands) = &self.bluetooth {
                     let _ = commands.unbounded_send(bluetooth::Command::Connect(address));
+                }
+            }
+            Effect::ForgetSpeaker(address) => {
+                if let Some(commands) = &self.bluetooth {
+                    let _ = commands.unbounded_send(bluetooth::Command::Forget(address));
                 }
             }
             Effect::Play {
@@ -444,7 +465,10 @@ impl App {
         let frame = self.browser.frame(&ctx);
         let shown = self.browser.shown(&ctx);
         let footer_selected = self.browser.footer_selected(&ctx);
-        let glow = illumination::glow(self.settings.display_color(), self.key_origin.elapsed());
+        let glow = illumination::glow(
+            self.browser.lit_color(self.settings.display_color()),
+            self.key_origin.elapsed(),
+        );
         let header = self
             .playing
             .as_ref()

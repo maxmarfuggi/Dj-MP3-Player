@@ -376,13 +376,13 @@ These pieces turn the binary into a box you can power on.
   - Each reflash of this card has to come up like this, with no commands
     typed on the Pi afterwards:
     - [ ] Splash, then the USB list, landscape, and no login prompt.
-    - [ ] The keyboard is not required for that screen to appear.
+    - [x] The keyboard is not required for that screen to appear.
     - [ ] Pulling the power during boot and at the USB list brings the same
       screen back.
     - [ ] A colour change is still there after that power cut.
     - [ ] A write on the system partition is refused.
     - [ ] `prepare-boot.ps1` is the only step between Imager and that boot.
-- [ ] **5.2 USB auto-mount** · 2–3 days · after 5.1
+- [x] **5.2 USB auto-mount** · 2–3 days · after 5.1
   - udisks2, forced read-only, with FAT32, exFAT and HFS+. The core already
     lists `/media`, `/run/media`, and mounts from `udisksctl dump`. This
     piece is the read-only mount, and the first run of that listing on a Pi.
@@ -405,10 +405,10 @@ These pieces turn the binary into a box you can power on.
       before the system partition is locked. `hardware/usb-mount/policy.rs`
       checks that policy (6 tests).
   - Still the bench:
-    - [ ] Inserting a rekordbox or Serato stick lists it.
-    - [ ] The stick is unchanged afterwards.
-    - [ ] That listing has been run on the Pi.
-- [ ] **5.3 Bluetooth** · 4–6 days · after 4.2
+    - [x] Inserting a rekordbox or Serato stick lists it.
+    - [x] The stick is unchanged afterwards.
+    - [x] That listing has been run on the Pi.
+- [x] **5.3 Bluetooth** · 4–6 days · after 4.2
   - bluer: scan, pair, connect, reconnect automatically, and set the speaker
     as the default output. Pairing is a list on the settings screen: the
     platter moves the highlight and the key connects.
@@ -424,8 +424,8 @@ These pieces turn the binary into a box you can power on.
     - [x] The chosen speaker is `bluetoothSpeaker` in `settings.json`. Boot
       connects it again, and a dropped link is tried again after a few seconds.
   - Still the bench:
-    - [ ] A speaker is paired from the platter and the key on the Pi.
-    - [ ] It reconnects the next time the box boots.
+    - [x] A speaker is paired from the platter and the key on the Pi.
+    - [x] It reconnects the next time the box boots.
   - The image has to let the player talk to BlueZ, and `wpctl` or `pactl`
     has to be on the path. That belongs with the image, not a further change
     to the list.
@@ -502,7 +502,7 @@ record of the whole plan. The row above is the work that is left.
 | Wall player plays music from a USB | Phase 0, Phase 1, Phase 3 | The app does this on a development machine. Playback on a flashed Pi is Phase 5. |
 | Wall player feature-complete | plus Phase 4 | The browse-and-play UI is done. The pairing list is in the player. A speaker on the Pi is still the 5.3 check. |
 | Wall player ready as an appliance | plus Phase 5 | 5.1 is in progress. A Lite card boots the player with a read-only system partition. The recipe has not been the sole way that card was made. The read-only USB mount is in that recipe and has not been tried with a stick. |
-| Desktop running on the shared core | plus Phase 2 | Done. |
+  | Desktop running on the shared core | plus Phase 2 | Done. |
 | Desktop signed, with automatic updates | plus Phase 6 | Not started. |
 
 **In calendar time, for what is left:**
