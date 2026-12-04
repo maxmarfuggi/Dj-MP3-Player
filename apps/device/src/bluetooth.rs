@@ -196,6 +196,61 @@ pub fn sink_for_address(listing: &str, address: &str) -> Option<String> {
     None
 }
 
+/// Numeric sink ids from a `wpctl status` listing, in order.
+///
+/// The sink block is the only one read. A source can belong to the same
+/// speaker, and choosing it would not make the speaker the output.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[must_use]
+pub fn sink_ids(listing: &str) -> Vec<String> {
+    let mut ids = Vec::new();
+    let mut in_sinks = false;
+    for line in listing.lines() {
+        let lower = line.to_ascii_lowercase();
+        if lower.contains("sinks:") {
+            in_sinks = true;
+            continue;
+        }
+        if in_sinks
+            && (lower.contains("endpoints:")
+                || lower.contains("sources:")
+                || lower.contains("filters:")
+                || lower.contains("streams:")
+                || lower.contains("devices:"))
+        {
+            break;
+        }
+        if in_sinks {
+            if let Some(id) = numeric_token(line) {
+                ids.push(id);
+            }
+        }
+    }
+    ids
+}
+
+/// `wpctl inspect` names this speaker when the status line only shows its alias.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[must_use]
+pub fn inspect_names_address(inspect: &str, address: &str) -> bool {
+    let Some(speaker) = BluetoothSpeaker::new(address, "") else {
+        return false;
+    };
+    let upper = inspect.to_ascii_uppercase();
+    upper.contains(&speaker.address().replace(':', "_")) || upper.contains(speaker.address())
+}
+
+fn numeric_token(line: &str) -> Option<String> {
+    line.split_whitespace().find_map(|token| {
+        let bare = token.trim_end_matches(['.', ':']);
+        bare.chars()
+            .all(|ch| ch.is_ascii_digit())
+            .then_some(bare)
+            .filter(|bare| !bare.is_empty())
+            .map(str::to_string)
+    })
+}
+
 /// BlueZ on the system bus, and PipeWire or Pulse as the default output.
 #[cfg(target_os = "linux")]
 mod radio {
@@ -586,7 +641,18 @@ mod radio {
                 "Could not connect".to_string()
             })?;
         }
-        wait_for_output(address).await?;
+        // PipeWire often makes the speaker the default under its own name,
+        // with no address in `wpctl status`. Playback can already be on it
+        // while that listing still looks empty.
+        if let Err(message) = wait_for_output(address).await {
+            let connected = device.is_connected().await.unwrap_or(false);
+            if !connected {
+                return Err(message);
+            }
+            eprintln!(
+                "Bluetooth speaker {address} is connected, but it was not selected as the output: {message}"
+            );
+        }
         let name = device
             .alias()
             .await
@@ -614,6 +680,14 @@ mod radio {
         if let Some(listing) = command_output("wpctl", &["status"]) {
             if let Some(id) = sink_for_address(&listing, address) {
                 if id.chars().all(|ch| ch.is_ascii_digit()) {
+                    return command_status("wpctl", &["set-default", &id]);
+                }
+            }
+            for id in sink_ids(&listing) {
+                let Some(inspect) = command_output("wpctl", &["inspect", &id]) else {
+                    continue;
+                };
+                if inspect_names_address(&inspect, address) {
                     return command_status("wpctl", &["set-default", &id]);
                 }
             }
@@ -654,7 +728,10 @@ mod radio {
 
 #[cfg(test)]
 mod tests {
-    use super::{due_reconnect, show_speaker, sink_for_address, Heard, Speaker, RECONNECT_AFTER};
+    use super::{
+        due_reconnect, inspect_names_address, show_speaker, sink_for_address, sink_ids, Heard,
+        Speaker, RECONNECT_AFTER,
+    };
 
     fn speaker(busy: bool, problem: Option<&str>, connected: bool, paired: bool) -> Speaker {
         Speaker {
@@ -734,6 +811,29 @@ mod tests {
         );
         assert_eq!(sink_for_address(wpctl, "11:22:33:44:55:66"), None);
         assert_eq!(sink_for_address(pactl, "not-an-address"), None);
+    }
+
+    #[test]
+    fn a_named_sink_is_found_from_its_inspect_text() {
+        let status = "\
+Audio\n\
+ ├─ Devices:\n\
+ │      55. Booth                         [bluez5]\n\
+ ├─ Sinks:\n\
+ │  *   56. Booth                         [vol: 0.40]\n\
+ │      49. Built-in Audio Analog Stereo  [vol: 1.00]\n\
+ ├─ Sink endpoints:\n\
+ ├─ Sources:\n\
+ │      57. Booth                         [vol: 1.00]\n";
+        assert_eq!(sink_ids(status), vec!["56".to_string(), "49".to_string()]);
+        let inspect = "\
+node.name = \"bluez_output.AA_BB_CC_DD_EE_FF.1\"\n\
+api.bluez5.address = \"AA:BB:CC:DD:EE:FF\"\n";
+        assert!(inspect_names_address(inspect, "aa:bb:cc:dd:ee:ff"));
+        assert!(!inspect_names_address(
+            "node.name = \"alsa_output.pci.analog-stereo\"\n",
+            "AA:BB:CC:DD:EE:FF"
+        ));
     }
 
     #[test]

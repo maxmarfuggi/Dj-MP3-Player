@@ -4,8 +4,8 @@
 //! of the file still loads. The volume is never written.
 
 use std::collections::BTreeMap;
-use std::fs;
-use std::io;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
@@ -372,12 +372,20 @@ fn parse_orders(entries: &Map<String, Value>) -> BTreeMap<String, Vec<String>> {
 }
 
 /// Replaces `path`. Windows cannot rename a file onto one that already exists.
+///
+/// The new file is flushed before the name changes, and the directory is
+/// flushed after it. On the Pi the file lives in an image on the boot
+/// partition, so a power cut after a plain write would keep the old colour.
 fn write_replacing(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut temporary = path.as_os_str().to_os_string();
     temporary.push(".tmp");
     let temporary = PathBuf::from(temporary);
-    fs::write(&temporary, bytes)?;
-    match fs::rename(&temporary, path) {
+    {
+        let mut file = File::create(&temporary)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+    }
+    let replaced = match fs::rename(&temporary, path) {
         Ok(()) => Ok(()),
         Err(_) if path.exists() => {
             fs::remove_file(path)?;
@@ -389,7 +397,28 @@ fn write_replacing(path: &Path, bytes: &[u8]) -> io::Result<()> {
             let _ = fs::remove_file(&temporary);
             Err(error)
         }
+    };
+    replaced?;
+    commit_storage(path)
+}
+
+/// Makes `path` survive the power cable being pulled.
+fn commit_storage(path: &Path) -> io::Result<()> {
+    // A read-only handle cannot be flushed on Windows.
+    let file = OpenOptions::new().write(true).open(path)?;
+    file.sync_all()?;
+    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        if let Ok(dir) = File::open(parent) {
+            let _ = dir.sync_all();
+        }
     }
+    // The settings file is on a disk image. Flushing that file does not
+    // flush the image itself onto the card.
+    #[cfg(unix)]
+    {
+        let _ = std::process::Command::new("sync").status();
+    }
+    Ok(())
 }
 
 fn current_host() -> Host {

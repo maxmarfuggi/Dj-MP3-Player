@@ -1,38 +1,59 @@
 // Wall player, flat club-style shell.
 //
-// A rectangular box that hangs on the wall, in the proportion of an XDJ-1000:
+// A rectangular box that hangs on the wall, in the proportion of an XDJ:
 // no slope. The face is parallel to the wall. A 7" display sits in the upper
-// half, a flat jog platter in the middle, a play/pause key in the bottom-left
-// corner, and the USB ports along the top edge.
+// half, and a flat jog platter below it. The keys follow a CDJ-3000:
+// round cue and play stacked in the bottom-left, smaller round track-search
+// keys above them, and the tempo fader in the bottom-right corner. The jog
+// fills the space between those columns.
 //
-// The shell is meant to be printed clear, so the Pi and the encoder stay
-// visible. Nothing on it is labeled.
+// The shell is meant to be printed clear, so the boards stay visible.
+// Nothing on it is labeled. Each key carries a sunk mark instead.
 //
-//   Jog platter: browse. Turn to scroll, press to select, hold to go back.
-//   Play key:    play or pause. A momentary switch, not an encoder.
+//   Platter:     turn to scroll. The encoder's own switch is unused.
+//   Volume:      output level. A short fluted knob, with a lit ring.
+//   Select:      enter. The round cue key, above play.
+//   Play:        play or pause. The round key under cue.
+//   Back / next: track search. Two smaller rounds. Hold seeks, in software.
+//   Lights:      lamps on or off. The left small round, loop-in shape.
+//   Theme:       display theme. The round beside lights, loop-out shape.
+//   Fader:       tempo fader in the bottom-right corner. Nothing assigned.
 //
 // Units are millimetres. +x is right, +y is up when the player is on the
 // wall, +z comes out of the wall toward the room. Open this file in OpenSCAD,
 // leave `part` on "assembly", and press F5. To export a part, set `part` and
 // press F6, then File > Export > STL:
 //
-//   openscad -o body_lower.stl -D 'part="body_lower"' shell.scad
-//   openscad -o body_upper.stl -D 'part="body_upper"' shell.scad
-//   openscad -o face_lower.stl -D 'part="face_lower"' shell.scad
-//   openscad -o face_upper.stl -D 'part="face_upper"' shell.scad
-//   openscad -o jog.stl        -D 'part="jog"'        shell.scad
-//   openscad -o play.stl       -D 'part="play"'       shell.scad
-//   openscad -o splice.stl     -D 'part="splice"'     shell.scad   (print 2)
-//   openscad -o pin.stl        -D 'part="pin"'        shell.scad   (print 2)
+//   openscad -o body_lower.stl  -D 'part="body_lower"'  shell.scad
+//   openscad -o body_upper.stl  -D 'part="body_upper"'  shell.scad
+//   openscad -o face_lower.stl  -D 'part="face_lower"'  shell.scad
+//   openscad -o face_upper.stl  -D 'part="face_upper"'  shell.scad
+//   openscad -o jog.stl         -D 'part="jog"'         shell.scad
+//   openscad -o select.stl      -D 'part="select"'      shell.scad
+//   openscad -o play.stl        -D 'part="play"'        shell.scad
+//   openscad -o search_back.stl -D 'part="search_back"' shell.scad
+//   openscad -o search_next.stl -D 'part="search_next"' shell.scad
+//   openscad -o lights.stl      -D 'part="lights"'      shell.scad
+//   openscad -o theme.stl       -D 'part="theme"'       shell.scad
+//   openscad -o volume.stl      -D 'part="volume"'      shell.scad
+//   openscad -o fader.stl       -D 'part="fader"'       shell.scad
+//   openscad -o splice.stl      -D 'part="splice"'      shell.scad   (print 2)
+//   openscad -o pin.stl         -D 'part="pin"'         shell.scad   (print 2)
 //
 // Every exported part already sits on the bed. None of them need supports.
-// The halves are split so each one fits a 250 × 210 mm bed.
+// The halves are split so each one fits a 250 × 210 mm bed. The icon on a
+// key is a small bridge on the first layers.
+//
+// Previews, from this directory:
+//   openscad -o preview.png --imgsize=1500,1000 --colorscheme=Tomorrow --autocenter --viewall --projection=perspective --camera=0,0,0,55,0,25,0 shell.scad
+//   openscad -o preview-top.png --imgsize=1200,1500 --colorscheme=Tomorrow --autocenter --viewall --projection=ortho --camera=0,0,0,0,0,0,0 shell.scad
+//   openscad -o preview-side.png --imgsize=700,1200 --colorscheme=Tomorrow --autocenter --viewall --projection=ortho --camera=0,0,0,0,90,0,0 shell.scad
 
-part = "assembly"; // [assembly, exploded, section, body_lower, body_upper, face_lower, face_upper, jog, play, splice, pin]
+part = "assembly"; // [assembly, exploded, section, body_lower, body_upper, face_lower, face_upper, jog, select, play, search_back, search_next, lights, theme, volume, fader, splice, pin]
 
 /* [Shell] */
 case_w = 236;     // width
-case_h = 362;     // height on the wall
+case_h = 402;     // height on the wall
 case_z = 52;      // depth off the wall, constant
 wall = 3.4;
 rim_t = 1.6;      // lip that wraps the face
@@ -40,7 +61,7 @@ floor_t = 4.8;    // skin against the wall; thick enough for the keyholes
 deck_t = 4.0;     // face thickness
 corner_r = 0;     // outside corners; 0 is a hard corner
 fit = 0.45;
-split_y = 194;    // seam between the platter and the display
+split_y = 200;    // seam just above the platter ring
 seam = 0.25;
 
 /* [Display: Raspberry Pi Touch Display 2, 7 inch] */
@@ -49,18 +70,18 @@ disp_h = 120.2;
 disp_t = 8.6;
 disp_r = 0;       // screen corners; 0 is a hard corner
 window_lip = 3.5;
-screen_y0 = 208;  // bottom edge of the display, measured up from the floor
+screen_y0 = 248;  // bottom edge of the display, measured up from the floor
 
 /* [Jog platter] */
-jog_d = 150;
-jog_x = 118;
-jog_y = 108;
+jog_d = 146;
+jog_x = 124;
+jog_y = 112;
 jog_h = 6.6;      // overall, and the top face is flat
 well_drop = 2.2;  // recess the platter sits in
 center_d = 32;    // flat center pad
 center_raise = 0.55;
 
-// EC11 / KY-040: M7 bushing, 6 mm D-shaft.
+// EC11 / KY-040: M7 bushing, 6 mm D-shaft. Shared by the platter and volume.
 enc_hole_d = 7.6;
 panel_t = 1.6;    // plastic left under the encoder nut
 shaft_d = 6;
@@ -68,20 +89,63 @@ shaft_flat = 4.5;
 shaft_depth = 5.2;
 nut_d = 14;
 
-/* [Play / pause key, bottom left] */
-play_x = 16;
-play_y = 16;
-play_d = 36;      // circular cap, CDJ play key
-play_t = 5.4;     // cap thickness; the top is flat
-play_well = 1.15; // recess in the face
-play_stem_d = 7.4;
-play_hole_d = 9.2;
+/* [Keys] */
+// Round caps over 12 mm tactile switches, in the CDJ-3000 arrangement:
+// cue over play in the bottom-left, track search stacked above them,
+// lights and theme side by side over the platter's left shoulder.
+// Centers, not corners. A LED hole sits beside the stem.
+transport_d = 36;
+col_x = 24;
+play_y = 28;
+cue_y = 74;
+search_d = 20;
+search_x = 24;
+next_y = 112;
+back_y = 138;
+loop_d = 22;
+loop_y = 224;
+lights_x = 28;
+theme_x = 56;
+key_t = 4.6;
+key_well = 1.05;
+key_stem_d = 5.2;
+key_stem_l = 7.2;
+key_hole_d = 7.0;
+led_d = 5.2;
+led_d_sm = 3.2;
+
+/* [Volume knob] */
+vol_d = 26;
+vol_x = 202;
+vol_y = 224;
+vol_h = 10;
+vol_well = 1.15;
+vol_led_r = 10.2;
+
+/* [Tempo fader] */
+// A 60 mm slide pot. Measure the real one and set the span and the tab.
+// The slot is only the travel; the cap overhangs it.
+fader_x = 218;
+fader_y = 56;       // low, so the slot sits in the bottom-right corner
+fader_travel = 60;
+fader_slot_l = 68;
+fader_slot_w = 4.6;
+fader_chan_w = 14;
+fader_chan_l = 96;  // y from 8 to 104
+fader_screw_span = 84;
+fader_recess = 1.4;
+fader_cap_w = 12;   // across the slot
+fader_cap_l = 10;   // along the travel
+fader_cap_h = 11;
+fader_tab_w = 5.2;
+fader_tab_t = 2.3;
+fader_tab_d = 5.0;
 
 /* [USB pocket, top left, above the display] */
 usb_x = 14;
-usb_y = 336;
+usb_y = 378;
 usb_w = 100;
-usb_h = 16;
+usb_h = 14;
 // [center along the pocket, cutout width, cutout height, screw spacing]
 usb_a = [28, 15.5, 7.6, 30];
 usb_c = [70, 10.5, 4.4, 0];
@@ -113,16 +177,27 @@ well_r = jog_d / 2 + 2.2;
 screen_cx = case_w / 2;
 screen_cy = screen_y0 + disp_h / 2;
 
+// Center x, center y, diameter, led offset from the center.
+// The LED sits beside the stem, still under the cap.
+key_row = [
+  [col_x, cue_y, transport_d, 0, 7.5],
+  [col_x, play_y, transport_d, 0, 7.5],
+  [lights_x, loop_y, loop_d, 0, 6.2],
+  [theme_x, loop_y, loop_d, 0, 6.2],
+  [search_x, back_y, search_d, -6.2, 0],
+  [search_x, next_y, search_d, 6.2, 0],
+];
+
 // Posts the face screws into. Lower half is y < split_y.
 bosses = [
-  [206, 36],
-  [18, 96],
-  [218, 156],
-  [18, 156],
-  [15, 252],
-  [221, 252],
-  [15, 312],
-  [221, 312],
+  [72, 22],
+  [56, 188],
+  [200, 156],
+  [168, 20],
+  [14, 298],
+  [222, 298],
+  [14, 346],
+  [222, 346],
 ];
 
 // Big hole below, narrow slot above. The case slides down onto the screws.
@@ -132,8 +207,8 @@ keyholes = [
 ];
 
 splices = [
-  [58, split_y],
-  [176, split_y],
+  [76, split_y],
+  [150, split_y],
 ];
 splice_w = 18;
 splice_l = 32;
@@ -144,10 +219,17 @@ function face_x(x) = x - inset;
 function face_y(y) = y - inset;
 
 echo("screen top", screen_y0 + disp_h);
-echo("jog well top", jog_y + well_r);
+echo("jog bottom", jog_y - jog_d / 2);
+echo("play center", col_x, play_y);
+echo("cue center", col_x, cue_y);
+echo("ring top", jog_y + jog_d / 2 + 5.4);
+echo("seam", split_y);
+echo("vol span", vol_y - (vol_d + 4) / 2, vol_y + (vol_d + 4) / 2);
+echo("fader span", fader_y - fader_chan_l / 2, fader_y + fader_chan_l / 2);
 echo("usb top", usb_y + usb_h);
+echo("lower piece", split_y);
+echo("upper piece", case_h - split_y - seam);
 echo("face size", face_w, face_h);
-echo("lower piece height", split_y);
 
 // ----------------------------------------------------------------- primitives
 
@@ -181,6 +263,68 @@ module wall_ring(thickness, radius) {
   }
 }
 
+// A slot with round ends. `length` is the overall length.
+module slot(length, width, h) {
+  span = max(0, length - width);
+  hull() {
+    translate([0, -span / 2, 0]) cylinder(d = width, h = h);
+    translate([0, span / 2, 0]) cylinder(d = width, h = h);
+  }
+}
+
+// ----------------------------------------------------------------- icons
+// Each mark is centered on its own origin and sunk into the cap.
+
+module icon_play() {
+  linear_extrude(3)
+    polygon([[-4.2, -7.4], [-4.2, 7.4], [10.2, 0]]);
+}
+
+module icon_cue() {
+  translate([-8.2, -7.0, 0]) cube([3.2, 14.0, 3]);
+  linear_extrude(3)
+    polygon([[-2.6, -6.2], [-2.6, 6.2], [8.6, 0]]);
+}
+
+module chevron() {
+  linear_extrude(3) polygon([
+    [0, 4.6],
+    [1.7, 4.6],
+    [6.4, 0],
+    [1.7, -4.6],
+    [0, -4.6],
+    [4.7, 0],
+  ]);
+}
+
+// sign = 1 is next (>>|), sign = -1 is back (|<<).
+module icon_skip(sign) {
+  scale([sign, 1, 1]) {
+    translate([-6.6, 0, 0]) chevron();
+    translate([-1.2, 0, 0]) chevron();
+    translate([5.6, -4.8, 0]) cube([1.7, 9.6, 3]);
+  }
+}
+
+module icon_lights() {
+  difference() {
+    cylinder(d = 10.4, h = 3);
+    translate([0, 0, -0.2]) cylinder(d = 6.2, h = 3.4);
+  }
+  for (i = [0:3])
+    rotate(i * 90)
+      translate([5.6, -0.55, 0])
+        cube([2.0, 1.1, 3]);
+}
+
+module icon_theme() {
+  difference() {
+    linear_extrude(3) rounded_rect_c(12.2, 8.4, 1.2);
+    translate([0, 0, -0.2])
+      linear_extrude(3.4) rounded_rect_c(8.4, 5.0, 0.7);
+  }
+}
+
 // ----------------------------------------------------------------- face
 // Outer face at z = deck_t. This is also the print orientation.
 
@@ -189,7 +333,9 @@ module face_flat() {
     linear_extrude(deck_t) rounded_rect(face_w, face_h, r_face);
     screen_cut();
     jog_cuts();
-    play_cuts();
+    key_cuts();
+    volume_cuts();
+    fader_cuts();
     usb_cuts();
     face_screw_holes();
     pin_holes();
@@ -227,17 +373,64 @@ module jog_cuts() {
   }
 }
 
-module play_cuts() {
-  translate([
-    face_x(play_x + play_d / 2),
-    face_y(play_y + play_d / 2),
-    deck_t - play_well
-  ]) cylinder(d = play_d + 2.4, h = play_well + 1);
-  translate([
-    face_x(play_x + play_d / 2),
-    face_y(play_y + play_d / 2),
-    -1
-  ]) cylinder(d = play_hole_d, h = deck_t + 2);
+module key_cuts() {
+  for (k = key_row)
+    translate([face_x(k[0]), face_y(k[1]), 0]) {
+      translate([0, 0, deck_t - key_well])
+        cylinder(d = k[2] + 2.2, h = key_well + 1);
+      // A machined ring around the big cue and play keys.
+      if (k[2] > 30)
+        translate([0, 0, deck_t - 0.4])
+          difference() {
+            cylinder(d = k[2] + 5.4, h = 0.6);
+            translate([0, 0, -0.2]) cylinder(d = k[2] + 3.2, h = 1);
+          }
+      translate([0, 0, -1]) cylinder(d = key_hole_d, h = deck_t + 2);
+      translate([k[3], k[4], -1])
+        cylinder(d = k[2] > 30 ? led_d : led_d_sm, h = deck_t + 2);
+    }
+}
+
+module volume_cuts() {
+  translate([face_x(vol_x), face_y(vol_y), 0]) {
+    translate([0, 0, deck_t - vol_well])
+      cylinder(d = vol_d + 4, h = vol_well + 1);
+    // A shallow ring in the well floor. The LEDs shine into it.
+    translate([0, 0, deck_t - vol_well - 0.7])
+      difference() {
+        cylinder(d = vol_d - 2, h = 1);
+        translate([0, 0, -0.2]) cylinder(d = vol_d - 8, h = 1.4);
+      }
+    translate([0, 0, panel_t]) cylinder(d = nut_d, h = deck_t);
+    translate([0, 0, -1]) cylinder(d = enc_hole_d, h = deck_t + 2);
+    for (i = [0:5])
+      rotate(i * 60)
+        translate([vol_led_r, 0, -1])
+          cylinder(d = 3.2, h = deck_t + 2);
+  }
+}
+
+module fader_cuts() {
+  translate([face_x(fader_x), face_y(fader_y), 0]) {
+    translate([0, 0, deck_t - fader_recess])
+      linear_extrude(fader_recess + 1)
+        rounded_rect_c(fader_chan_w, fader_chan_l, 3);
+    translate([0, 0, -1]) slot(fader_slot_l, fader_slot_w, deck_t + 2);
+    // One center tick on each side of the slot. No scale, no numbers.
+    for (side = [-1, 1])
+      translate([
+        side * (fader_slot_w / 2 + 1.4) - 0.45,
+        -2.2,
+        deck_t - fader_recess - 0.4
+      ])
+        cube([0.9, 4.4, 0.6]);
+    for (dy = [-1, 1])
+      translate([0, dy * fader_screw_span / 2, 0]) {
+        translate([0, 0, -1]) cylinder(d = clear_d, h = deck_t + 2);
+        translate([0, 0, deck_t - fader_recess - 1.35])
+          cylinder(d1 = clear_d, d2 = 6.2, h = 1.6);
+      }
+  }
 }
 
 module usb_cuts() {
@@ -362,7 +555,7 @@ module edge_features() {
   for (side = [0, 1]) {
     x0 = side == 0 ? -1 : case_w - wall - 0.2;
     for (i = [0:3])
-      translate([x0, 250 + i * 16, 20 + (i % 2) * 8])
+      translate([x0, 294 + i * 18, 20 + (i % 2) * 8])
         cube([wall + 2, 12, 2.4]);
   }
 }
@@ -434,19 +627,86 @@ module jog() {
   }
 }
 
-// Circular play/pause key. Flat top, triangle sunk into it.
-// The stem passes through the face and lands on a momentary switch.
-module play() {
+// A round key cap. Origin is the center of the cap.
+// The underside is hollow so an LED behind the mark can light it.
+// The icon is a child, centered on the cap.
+module round_cap(d) {
+  inset = d < 28 ? 1.3 : 2.4;
   difference() {
     union() {
-      translate([play_d / 2, play_d / 2, 0])
-        cylinder(d = play_d, h = play_t);
-      translate([play_d / 2, play_d / 2, -7.5])
-        cylinder(d = play_stem_d, h = 7.5);
+      cylinder(d = d, h = key_t);
+      translate([0, 0, -key_stem_l])
+        cylinder(d = key_stem_d, h = key_stem_l + 0.2);
     }
-    translate([play_d / 2 - 6.2, play_d / 2, play_t - 2.1])
-      linear_extrude(2.4)
-        polygon([[0, -7], [0, 7], [12.4, 0]]);
+    translate([0, 0, key_t - 1.9]) children();
+    if (d > 30)
+      translate([0, 0, key_t - 0.45])
+        difference() {
+          cylinder(d = d - 1.4, h = 0.7);
+          translate([0, 0, -0.2]) cylinder(d = d - 3.6, h = 1.1);
+        }
+    translate([0, 0, -0.2])
+      difference() {
+        cylinder(d = d - 2 * inset, h = key_t - 2.15);
+        translate([0, 0, -0.2])
+          cylinder(d = key_stem_d + 1.8, h = key_t);
+      }
+  }
+}
+
+module select_key() {
+  round_cap(transport_d) icon_cue();
+}
+
+module play_key() {
+  round_cap(transport_d) icon_play();
+}
+
+module lights_key() {
+  round_cap(loop_d) scale(0.82) icon_lights();
+}
+
+module theme_key() {
+  round_cap(loop_d) scale(0.82) icon_theme();
+}
+
+module back_key() {
+  round_cap(search_d) scale(0.52) icon_skip(-1);
+}
+
+module next_key() {
+  round_cap(search_d) scale(0.52) icon_skip(1);
+}
+
+// Short fluted knob, the vinyl-speed shape. The skirt clears the nut.
+module volume_knob() {
+  difference() {
+    union() {
+      cylinder(d = vol_d - 0.8, h = vol_h);
+      cylinder(d = vol_d - 3.6, h = 1.45);
+      for (i = [0:27])
+        rotate(i * 360 / 28)
+          translate([vol_d / 2 - 0.4, 0, 1.7])
+            cylinder(d = 1.2, h = vol_h - 1.7, $fn = 6);
+    }
+    translate([0, 0, -1]) cylinder(d = nut_d + 0.8, h = 2.8);
+    translate([0, 0, -1]) d_hole(6.4);
+    // Indicator, pointing up the wall.
+    translate([-0.55, 3.4, vol_h - 0.55])
+      cube([1.1, vol_d / 2 - 5.2, 0.8]);
+  }
+}
+
+// Tempo cap. Grooves run across the travel. The pocket takes the pot tab.
+module fader_cap() {
+  difference() {
+    linear_extrude(fader_cap_h)
+      rounded_rect_c(fader_cap_w, fader_cap_l, 1.8);
+    translate([-fader_tab_w / 2, -fader_tab_t / 2, -1])
+      cube([fader_tab_w, fader_tab_t, fader_tab_d + 1]);
+    for (i = [-1:1])
+      translate([-fader_cap_w / 2 - 0.4, i * 2.15 - 0.32, fader_cap_h - 0.7])
+        cube([fader_cap_w + 0.8, 0.64, 0.9]);
   }
 }
 
@@ -463,7 +723,24 @@ module pin() {
   cylinder(d = 1.85, h = 12, $fn = 16);
 }
 
+// Icon face on the bed, stem up. `d` keeps the cap in the positive quadrant.
+module on_bed(d) {
+  translate([d / 2, d / 2, key_t]) rotate([180, 0, 0]) children();
+}
+
 // ------------------------------------------------------- preview internals
+
+module switch_at(x, y) {
+  translate([face_x(x), face_y(y), -8])
+    color([0.16, 0.16, 0.17])
+      cube([12, 12, 7.2], center = true);
+}
+
+module led_at(x, y, d) {
+  color([1, 0.62, 0.22])
+    translate([face_x(x), face_y(y), -1.2])
+      cylinder(d = d, h = 2.6);
+}
 
 module guts() {
   color([0.015, 0.016, 0.02])
@@ -478,6 +755,24 @@ module guts() {
     color([0.08, 0.34, 0.16]) cube([19, 19, 12], center = true);
     color([0.72, 0.74, 0.76]) translate([0, 0, 6]) cylinder(d = 7, h = 14);
   }
+  translate([face_x(vol_x), face_y(vol_y), -14]) {
+    color([0.08, 0.34, 0.16]) cube([19, 19, 12], center = true);
+    color([0.72, 0.74, 0.76]) translate([0, 0, 6]) cylinder(d = 7, h = 14);
+  }
+  translate([face_x(fader_x), face_y(fader_y), -7]) {
+    color([0.12, 0.12, 0.13]) cube([14, 90, 8], center = true);
+    color([0.7, 0.72, 0.74]) cube([1.6, 2.2, 10], center = true);
+  }
+  for (k = key_row) {
+    switch_at(k[0], k[1]);
+    led_at(k[0] + k[3], k[1] + k[4], k[2] > 30 ? 5 : 3);
+  }
+  translate([face_x(vol_x), face_y(vol_y), -1.2])
+    for (i = [0:5])
+      rotate(i * 60)
+        translate([vol_led_r, 0, 0])
+          color([1, 0.62, 0.22])
+            cylinder(d = 3, h = 2.6);
 }
 
 module screen_glass() {
@@ -491,11 +786,31 @@ module screen_glass() {
 
 shell_c = [0.80, 0.86, 0.90, 0.24];
 jog_c = [0.90, 0.93, 0.95, 0.45];
-play_c = [0.18, 0.19, 0.20, 0.92];
+key_c = [0.16, 0.165, 0.17, 0.94];
+vol_c = [0.88, 0.91, 0.93, 0.55];
+fader_c = [0.10, 0.105, 0.11, 1];
 metal_c = [0.62, 0.64, 0.66, 1];
 
 module place_face() {
   translate([inset, inset, case_z - deck_t]) children();
+}
+
+module place_caps(zlift = 0) {
+  z = case_z - key_well + 0.2 + zlift;
+  color(key_c) {
+    translate([col_x, cue_y, z]) select_key();
+    translate([col_x, play_y, z]) play_key();
+    translate([lights_x, loop_y, z]) lights_key();
+    translate([theme_x, loop_y, z]) theme_key();
+    translate([search_x, back_y, z]) back_key();
+    translate([search_x, next_y, z]) next_key();
+  }
+  color(vol_c)
+    translate([vol_x, vol_y, case_z - vol_well + 0.15 + zlift])
+      volume_knob();
+  color(fader_c)
+    translate([fader_x, fader_y, case_z - fader_recess + 0.2 + zlift])
+      fader_cap();
 }
 
 module assembly() {
@@ -509,9 +824,7 @@ module assembly() {
   color(jog_c)
     translate([jog_x, jog_y, case_z - well_drop + 0.35])
       jog();
-  color(play_c)
-    translate([play_x, play_y, case_z - play_well + 0.25])
-      play();
+  place_caps();
   color(metal_c)
     for (s = splices)
       translate([s[0] - splice_w / 2, s[1] - splice_l / 2, floor_t + pad_h])
@@ -526,9 +839,7 @@ module exploded() {
     color(jog_c)
       translate([jog_x, jog_y, case_z - well_drop + 18])
         jog();
-    color(play_c)
-      translate([play_x, play_y, case_z - play_well + 16])
-        play();
+    place_caps(16);
   }
 }
 
@@ -551,8 +862,13 @@ else if (part == "face_lower") face_lower();
 else if (part == "face_upper")
   translate([0, -face_y(split_y), 0]) face_upper();
 else if (part == "jog") jog();
-else if (part == "play")
-  // Icon face on the bed, stem up. The triangle is a small bridge on the first layers.
-  translate([0, 0, play_t]) rotate([180, 0, 0]) play();
+else if (part == "select") on_bed(transport_d) select_key();
+else if (part == "play") on_bed(transport_d) play_key();
+else if (part == "search_back") on_bed(search_d) back_key();
+else if (part == "search_next") on_bed(search_d) next_key();
+else if (part == "lights") on_bed(loop_d) lights_key();
+else if (part == "theme") on_bed(loop_d) theme_key();
+else if (part == "volume") volume_knob();
+else if (part == "fader") fader_cap();
 else if (part == "splice") splice();
 else if (part == "pin") pin();

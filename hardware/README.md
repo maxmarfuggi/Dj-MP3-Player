@@ -1,8 +1,9 @@
 # Enclosures
 
 Both cases use a Raspberry Pi 5 and the 7" touch display. The wall player
-has two rotary encoders. The club shell has one encoder under the platter
-and a play/pause key. The wiring and the software setup below are shared.
+has two rotary encoders. The club shell has a platter encoder, a volume
+encoder, six keys, and a slide fader. The wiring and the software setup
+below are shared.
 
 - **[Club shell](#club-shell)** — a flat wall player in the shape of an
   XDJ-1000, printed clear so the boards show through.
@@ -13,21 +14,27 @@ and a play/pause key. The wiring and the software setup below are shared.
 
 A rectangular box that hangs on the wall. The face is flat and parallel to
 the wall, the way an XDJ-1000 is: there is no slope. The display sits in the
-upper half, a flat jog platter sits below it, a play/pause key sits in the
-bottom-left corner, and the USB ports sit in a pocket along the top edge.
-Nothing on the shell is labeled.
+upper half. Under it the layout follows a CDJ-3000. Round cue and play
+keys are stacked in the bottom-left corner. Two smaller round track-search
+keys sit above them. Lights and theme are two small rounds over the left
+shoulder of the platter. The volume knob sits on the right, where vinyl
+speed would, and the tempo fader runs down into the bottom-right corner.
+The jog fills the space between those columns. The USB ports sit in a
+pocket along the top edge. Nothing on the shell is labeled. Each key has a
+sunk mark instead.
 
-It is 236 × 362 × 52 mm. The platter is 150 mm across, with a knurled grip,
-a ring, and a small center pad, and its top is flat. It is not a copy of a
-Pioneer player. It only has the controls this project uses, and it has no
-branding.
+It is 236 × 402 × 52 mm. The platter is 146 mm across, with a knurled grip,
+a ring, and a small center pad, and its top is flat. The extra height is
+the cue and play row. It is not a copy of a Pioneer player. It only has the
+controls this project uses, and it has no branding.
 
 The clear shell is the other reference: the unlabeled transparent
 CDJ-2000NXS2 Virgil Abloh showed in 2019, the one you can see the mechanism
 through. Printed clear PETG comes out frosted. Clear resin, polished, is
 closer to that piece. Skip metal-filled filament either way. It blocks
-Bluetooth. Print the play key in a dark filament so it reads against the
-clear face.
+Bluetooth. Print the keys and the fader cap in a dark filament so they read
+against the clear face. A translucent dark filament lets the LEDs show
+through the marks.
 
 ![Club shell](cdj-shell/preview.png)
 
@@ -35,12 +42,18 @@ clear face.
 
 ![Club shell from the side](cdj-shell/preview-side.png)
 
-- **Jog platter:** browse. Turn to scroll, press to select, hold to go back.
-- **Play key:** play or pause. A printed cap over a momentary switch.
+- **Jog platter:** turn to scroll. The encoder under it still has a switch; it is not used.
+- **Volume knob:** output level. A short fluted knob, the vinyl-speed shape, with six 3 mm LED holes in a ring under the skirt.
+- **Select:** enter. The large round key above play, cue-shaped, with a ring.
+- **Play:** play or pause. The large round key in the bottom-left corner.
+- **Back / next:** track search. Two smaller rounds stacked above cue. Hold one to seek. The hold is software; both keys are momentary.
+- **Lights:** lamps on or off. The left of the two small rounds above the platter, the loop-in shape.
+- **Theme:** display theme. The round beside lights, the loop-out shape.
+- **Fader:** a 60 mm slide in the bottom-right corner, the tempo-fader shape. Nothing is assigned to it yet. Set `fader_screw_span`, `fader_slot_l`, and `fader_tab_w` to the potentiometer you buy.
 - **Top edge:** USB-A and USB-C, in a recessed pocket above the screen.
-- **Bottom edge:** the power cable leaves through a notch, with a 3.5 mm
-  jack beside it. Set `audio_jack_d = 0` in the model to leave the jack out.
-- **Volume** is on the touchscreen. There is no volume knob.
+- **Bottom edge:** the power cable leaves through a notch, with a 3.5 mm jack beside it. Set `audio_jack_d = 0` in the model to leave the jack out.
+
+Each backlit key has a 5 mm hole beside the stem for an LED. Leave the holes empty if you are not lighting the keys yet.
 
 The model is `cdj-shell/shell.scad`. Open it in OpenSCAD and press F5. The
 body and the face are each split in two, so every part fits a 250 × 210 mm
@@ -56,37 +69,47 @@ in the wall side let it hang on a pair of screws, 120 mm apart.
 | Face, lower half | `face_lower` | 1 |
 | Face, upper half | `face_upper` | 1 |
 | Jog platter | `jog` | 1 |
+| Select key | `select` | 1 |
 | Play key | `play` | 1 |
+| Track back | `search_back` | 1 |
+| Track next | `search_next` | 1 |
+| Lights key | `lights` | 1 |
+| Theme key | `theme` | 1 |
+| Volume knob | `volume` | 1 |
+| Fader cap | `fader` | 1 |
 | Seam plate | `splice` | 2 |
 | Face alignment pin | `pin` | 2 |
 
 Screws are M3, driven straight into the plastic: eight M3×12 flat heads
 through the face into the posts, and four M3×8 pan heads through the seam
-plates into the floor. The encoder, the USB leads and the jack bring their
-own nuts and screws.
+plates into the floor. The encoders, the fader, the USB leads and the jack
+bring their own nuts and screws. The keys need none.
 
 **Putting it together**
 
 1. Prove the electronics on the bench first. The wiring table and the
    software setup in the wall-player section below cover the display and the
-   encoder. The platter is the left-hand encoder in that table. The play key
-   is a momentary switch on pin 22 (GPIO 25), the pin that table uses for
-   the volume switch, wired to ground.
+   encoders. The platter is the left-hand encoder in that table. The volume
+   knob is the right-hand encoder. The play key is a momentary switch on pin
+   22 (GPIO 25), wired to ground. The other five keys are the same kind of
+   switch; their pins are not assigned yet. The fader is not wired yet.
 2. Screw the two body halves together with the seam plates. The plates sit
    on the pads inside the floor, one left and one right, and the screws go
    in from above.
 3. Set the display onto the four posts in the upper half, glass toward the
    room. A scrap of foam on each post takes up the tolerance.
-4. Fit the encoder to the face from inside, with the nut in the recess, and
-   screw the USB sockets into the pocket. Mount the play switch behind the
-   round hole so the key's stem lands on it.
+4. Fit both encoders to the face from inside, with the nuts in the recesses,
+   and screw the USB sockets into the pocket. Screw the slide pot into the
+   fader channel. Mount a tactile switch behind each key so the stem lands
+   on it.
 5. Tap the two pins into one face half, bring the halves together, and set
    the face into the rim. The window lip captures the display. Screw the
    face down.
-6. Push the platter onto the shaft and drop the play key into its hole.
-   Zip-tie the power lead through the two holes beside the bottom notch.
+6. Push the platter and the volume knob onto their shafts, press the fader
+   cap onto the tab, and drop the keys into their wells. Zip-tie the power
+   lead through the two holes beside the bottom notch.
 
-The face is 4 mm thick, and the plastic under the encoder nut is 1.6 mm.
+The face is 4 mm thick, and the plastic under each encoder nut is 1.6 mm.
 If your encoder's thread is shorter than that, lower `panel_t`.
 
 # Wall player
@@ -298,6 +321,8 @@ software are still missing:
 
 - **A knob service**, a small program that reads the encoders and turns them
   into app controls, with the volume knob changing the system volume.
+- **The club-shell keys and fader.** The shell has them. The app does not
+  read them yet.
 - **Knob-friendly navigation in the app**, a scroll-and-select mode with a
   clear highlight and big text. Today the UI expects a mouse or touch.
 - **Full-screen start.** The window opens at 1100 × 720 instead of filling
